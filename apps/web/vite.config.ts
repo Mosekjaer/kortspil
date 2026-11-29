@@ -1,4 +1,4 @@
-import { defineConfig, defaultClientConditions } from 'vite'
+import { defineConfig, defaultClientConditions, defaultServerConditions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -39,6 +39,10 @@ export default defineConfig({
   resolve: {
     // Consume @kortspil/core from TypeScript source; no prebuild needed.
     conditions: ['source', ...defaultClientConditions],
+  },
+  // Vitest runs in the SSR environment, which has its own conditions.
+  ssr: {
+    resolve: { conditions: ['source', ...defaultServerConditions] },
   },
   server: {
     host: true,
