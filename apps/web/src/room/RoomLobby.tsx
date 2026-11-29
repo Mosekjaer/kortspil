@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { GAMES, MAX_NAME_LENGTH, type PlayerId, type RoomPlayerInfo } from '@kortspil/core'
+import {
+  DEFAULT_PENALTY,
+  GAMES,
+  MAX_NAME_LENGTH,
+  type PenaltySetting,
+  type PlayerId,
+  type RoomPlayerInfo,
+  type RuleSet,
+} from '@kortspil/core'
 import { BottomSheet } from '../components/BottomSheet'
 import { Button } from '../components/Button'
 import { ConnectionBanner } from '../components/ConnectionBanner'
@@ -11,6 +19,7 @@ import { Toast } from '../components/Toast'
 import { Toggle } from '../components/Toggle'
 import { GAME_UIS } from '../games/registry'
 import { da } from '../i18n/da'
+import { RulesButton } from '../components/RulesSheet'
 import { QrCard } from './QrCard'
 import { useRoom } from './roomStore'
 
@@ -88,6 +97,13 @@ export function RoomLobby() {
       <ScreenLayout
         title={da.games[room.gameId].name}
         onBack={() => void leave()}
+        right={
+          <RulesButton
+            gameId={room.gameId}
+            penalty={(options.penalty as PenaltySetting | undefined) ?? DEFAULT_PENALTY}
+            cardRules={options.rules as RuleSet | undefined}
+          />
+        }
         footer={
           isHost ? (
             <>

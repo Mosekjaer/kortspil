@@ -75,6 +75,7 @@ export function Deck({
   disabled = false,
   label,
   remaining,
+  className = '',
   children,
 }: {
   onDraw: () => void
@@ -82,6 +83,8 @@ export function Deck({
   label: string
   /** Cards left under the top one; the visible stack thins out as it shrinks. */
   remaining: number
+  /** Extra classes for the deck, e.g. `card-sm`. */
+  className?: string
   children: React.ReactNode
 }) {
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null)
@@ -101,7 +104,7 @@ export function Deck({
       type="button"
       aria-label={label}
       disabled={disabled}
-      className="card-size relative block touch-none bg-transparent select-none"
+      className={`card-size relative block touch-none bg-transparent select-none ${className}`}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         start.current = { x: e.clientX, y: e.clientY, moved: false }

@@ -7,7 +7,10 @@ import { Display, ScreenLayout } from '../components/ScreenLayout'
 import { Icon } from '../components/Icon'
 import { SortableList } from '../components/SortableList'
 import { Toggle } from '../components/Toggle'
+import { RulesButton } from '../components/RulesSheet'
 import { GAME_UIS } from '../games/registry'
+import { effectiveRules } from '../games/ringOfFire/customRules'
+import { useSettings } from '../settings'
 import { da } from '../i18n/da'
 import { createLocalRunner } from '../runtime/localRunner'
 import { keys, load, save } from '../storage'
@@ -19,6 +22,7 @@ export function Lobby({ gameId }: { gameId: GameId }) {
   const { back, startSession } = useApp()
   const game = GAMES[gameId]!
   const ui = GAME_UIS[gameId]
+  const penalty = useSettings((s) => s.penalty)
 
   const [players, setPlayers] = useState<Player[]>(() =>
     load<string[]>(keys.lastPlayers, [])
@@ -67,6 +71,13 @@ export function Lobby({ gameId }: { gameId: GameId }) {
     <ScreenLayout
       title={da.lobby.subtitle}
       onBack={back}
+      right={
+        <RulesButton
+          gameId={gameId}
+          penalty={penalty}
+          cardRules={gameId === 'ringOfFire' ? effectiveRules() : undefined}
+        />
+      }
       footer={
         <>
           {tooFew && (

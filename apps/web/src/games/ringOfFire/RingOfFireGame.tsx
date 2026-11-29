@@ -129,6 +129,11 @@ export function RingOfFireGame({ session }: { session: Session }) {
     <>
       <GameFrame
         title={title}
+        rules={{
+          gameId: 'ringOfFire',
+          penalty: view.options.penalty,
+          cardRules: view.options.rules,
+        }}
         onQuit={session.quit}
         banner={<ConnectionBanner status={status} />}
         menuItems={[

@@ -4,15 +4,17 @@ import { da } from '../i18n/da'
 import { BottomSheet } from './BottomSheet'
 import { Button } from './Button'
 import { IconButton } from './Icon'
+import { RulesSheet } from './RulesSheet'
 
 export interface MenuItem {
   label: string
   onSelect: () => void
 }
 
-/** Shared game chrome: whose turn it is, a menu with quit, screen kept awake. */
+/** Shared game chrome: whose turn it is, a menu with rules and quit, screen kept awake. */
 export function GameFrame({
   title,
+  rules,
   menuItems = [],
   onQuit,
   banner,
@@ -21,6 +23,8 @@ export function GameFrame({
 }: {
   /** Whose turn it is, already phrased. */
   title: string
+  /** The game's rules, opened from the menu. */
+  rules: Omit<React.ComponentProps<typeof RulesSheet>, 'open' | 'onClose'>
   menuItems?: MenuItem[]
   onQuit: () => void
   /** Connection notice above the game, e.g. while reconnecting. */
@@ -30,6 +34,7 @@ export function GameFrame({
 }) {
   const [menu, setMenu] = useState(false)
   const [confirmQuit, setConfirmQuit] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
   useWakeLock(true)
 
   return (
@@ -54,6 +59,15 @@ export function GameFrame({
 
       <BottomSheet open={menu} title={da.game.menu} onClose={() => setMenu(false)}>
         <div className="flex flex-col gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setMenu(false)
+              setRulesOpen(true)
+            }}
+          >
+            {da.rules.button}
+          </Button>
           {menuItems.map((item) => (
             <Button
               key={item.label}
@@ -77,6 +91,8 @@ export function GameFrame({
           </Button>
         </div>
       </BottomSheet>
+
+      <RulesSheet {...rules} open={rulesOpen} onClose={() => setRulesOpen(false)} />
 
       <BottomSheet
         open={confirmQuit}

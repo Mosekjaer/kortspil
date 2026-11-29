@@ -137,6 +137,7 @@ export function BussenGame({ session }: { session: Session }) {
     <>
       <GameFrame
         title={title}
+        rules={{ gameId: 'bussen', penalty: view.options.penalty }}
         onQuit={session.quit}
         banner={<ConnectionBanner status={status} />}
         menuItems={[{ label: da.game.log, onSelect: () => setLogOpen(true) }]}

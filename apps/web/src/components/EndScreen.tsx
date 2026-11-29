@@ -8,6 +8,7 @@ export function EndScreen({
   stats,
   onPlayAgain,
   onQuit,
+  children,
 }: {
   reason: ReactNode
   /** Big numbers with a label, e.g. cards drawn. */
@@ -15,6 +16,8 @@ export function EndScreen({
   /** Null when someone else (the host) restarts. */
   onPlayAgain: (() => void) | null
   onQuit: () => void
+  /** Extra detail under the stats, e.g. the settlement of bets. */
+  children?: ReactNode
 }) {
   return (
     <ScreenLayout
@@ -54,6 +57,7 @@ export function EndScreen({
             </div>
           ))}
         </dl>
+        {children && <div style={{ '--i': 3 } as React.CSSProperties}>{children}</div>}
       </div>
     </ScreenLayout>
   )

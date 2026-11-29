@@ -4,6 +4,7 @@ import type {
   ErrorCode,
   FinishReason,
   GameId,
+  Outcome,
   PenaltyPreset,
   ProtocolErrorCode,
   Rank,
@@ -90,6 +91,80 @@ const FINISH: Record<FinishReason, string> = {
   fourthKing: 'Den 4. konge er trukket!',
 }
 
+const SUIT_NAME_CAP: Record<Suit, string> = {
+  spades: 'Spar',
+  hearts: 'Hjerter',
+  diamonds: 'Ruder',
+  clubs: 'Klør',
+}
+
+type P = (n: number) => string
+
+/** Short rules per game: a lead and the steps in play order. */
+const RULES: Record<GameId, (p: P) => { lead: string; steps: string[] }> = {
+  ringOfFire: () => ({
+    lead: 'Kortene ligger i en bunke. På skift trækker I et kort og gør, hvad kortet siger.',
+    steps: [
+      'Den, der har tur, trækker det øverste kort.',
+      'Hvert kort har sin regel. Se listen herunder.',
+      "En 8'er giver en makker, og en knægt giver en ny regel, der gælder resten af spillet.",
+      'Spillet slutter, når bunken er tom, eller når 4. konge bliver trukket, hvis det er slået til.',
+    ],
+  }),
+  bussen: (p) => ({
+    lead: 'Tre faser: fire kort til hver, pyramiden og til sidst bussen for den, der har flest kort tilbage.',
+    steps: [
+      'Uddeling: Hver spiller får fire kort, ét ad gangen, og gætter før hvert kort. Først rød eller sort, så højere eller lavere, så indenfor eller udenfor og til sidst kulør.',
+      `Gætter du rigtigt, deler du ud: ${p(1)} i runde 1, ${p(2)} i runde 2 og så videre. Gætter du forkert, tager du selv lige så mange. Lige høje kort tæller som forkert.`,
+      'Pyramiden: Ti kort vendes ét ad gangen. Har du et kort med samme værdi på hånden, lægger du det på og deler ud: 1 i nederste række, op til 4 i toppen.',
+      'Bussen: Den med flest kort tilbage kører. Ved lighed tæller den højeste sum, og ellers trækkes der lod.',
+      'Chaufføren skal gætte sig igennem fem kort: rød eller sort, eller højere eller lavere end kortet før. Ét forkert gæt, og der lægges en ny bus. Spillet slutter, når chaufføren er igennem.',
+    ],
+  }),
+  higherLower: (p) => ({
+    lead: 'Ét kort ligger på bordet. Gæt, om det næste er højere eller lavere.',
+    steps: [
+      'Den, der har tur, gætter højere eller lavere. Det nye kort lægges oven på stakken.',
+      'Gætter du rigtigt, vokser stakken, og turen går videre.',
+      `Gætter du forkert, tager du lige så mange, som stakken er høj med det nye kort. Står der 3 kort, og du rammer forkert, tager du ${p(4)}. Så starter stakken forfra.`,
+      'Lige høje kort tæller som forkert. Es er højest.',
+      'Spillet slutter, når bunken er tom.',
+    ],
+  }),
+  fuckTheDealer: (p) => ({
+    lead: 'Appen er dealer. Gæt kortets værdi og kom så tæt på som muligt.',
+    steps: [
+      'Den, der har tur, gætter kortets værdi (2 til es, es er højest).',
+      `Rammer du i første gæt, deler du ${p(5)} ud.`,
+      'Ellers siger dealeren, om kortet er højere eller lavere, og du får ét gæt til.',
+      `Rammer du i andet gæt, deler du ${p(2)} ud.`,
+      "Rammer du slet ikke, tager du forskellen mellem dit sidste gæt og kortet. Gætter du 6, og kortet er en 9'er, er det 3.",
+      'Under "Lagte kort" kan du se, hvor mange af hver værdi der allerede er brugt. Spillet slutter, når bunken er tom.',
+    ],
+  }),
+  horseRace: (p) => ({
+    lead: 'De fire esser er heste. Sæt på en kulør, og se hvilken hest der vinder.',
+    steps: [
+      `Først sætter hver spiller på skift ${p(1)} til ${p(5)} på en kulør.`,
+      'Ved siden af banen ligger syv sidekort med bagsiden op, ét for hvert felt.',
+      'Kortene vendes ét ad gangen. Hesten i kortets kulør rykker ét felt frem.',
+      'Når alle fire heste er nået forbi et sidekort, vendes det, og hesten i dens kulør rykker ét felt tilbage.',
+      'Den første hest forbi det sidste felt vinder.',
+      'Har du sat på vinderen, deler du din indsats gange to ud. Alle andre tager deres egen indsats.',
+    ],
+  }),
+  redBlack: (p) => ({
+    lead: 'Ét kort ad gangen. Gæt farven, og gå efter kuløren, hvis du tør.',
+    steps: [
+      'Den, der har tur, gætter rød eller sort.',
+      `Gætter du forkert farve, tager du ${p(1)}, og turen går videre.`,
+      'Gætter du rigtig farve, må du stoppe eller gætte kuløren blandt farvens to kulører.',
+      `Rigtig kulør: Du deler ${p(2)} ud. Forkert kulør: Du tager ${p(1)}.`,
+      'Stopper du, sker der ingenting. Spillet slutter, når bunken er tom.',
+    ],
+  }),
+}
+
 const PENALTY_LABEL: Record<PenaltyPreset, string> = {
   sip: 'Tår',
   points: 'Strafpoint',
@@ -150,6 +225,22 @@ export const da = {
     bussen: {
       name: 'Bussen',
       tagline: 'Gæt rigtigt, ellers kører du bussen.',
+    },
+    higherLower: {
+      name: 'Højere/lavere',
+      tagline: 'Byg stakken. Gæt forkert, og den er din.',
+    },
+    fuckTheDealer: {
+      name: 'Fuck the Dealer',
+      tagline: 'Gæt kortet. Jo længere fra, jo mere drikker du.',
+    },
+    horseRace: {
+      name: 'Hestevæddeløb',
+      tagline: 'Sæt på en es, og se den løbe.',
+    },
+    redBlack: {
+      name: 'Rød eller sort',
+      tagline: 'Ét kort, ét gæt. Tør du gå efter kuløren?',
     },
   } satisfies Record<GameId, { name: string; tagline: string }>,
 
@@ -376,9 +467,99 @@ export const da = {
     empty: 'Navn og regel må ikke være tomme.',
   },
 
+  /** What a guess cost or earned, e.g. "Sara tager 3 tår". */
+  outcome: (name: string, o: Outcome, penalty: (n: number) => string) =>
+    o.kind === 'drink'
+      ? `${name} tager ${penalty(o.amount)}`
+      : `${name} deler ${penalty(o.amount)} ud`,
+
+  higherLower: {
+    question: 'Højere eller lavere?',
+    higher: 'Højere',
+    lower: 'Lavere',
+    pile: 'Stak',
+    pileCost: (penalty: string) => `Forkert koster ${penalty}`,
+    equalHint: 'Lige høje tæller som forkert',
+    firstCard: 'Første kort ligger på bordet.',
+    guessed: (name: string, guess: string, correct: boolean) =>
+      `${name} sagde ${guess.toLowerCase()}: ${correct ? 'rigtigt' : 'forkert'}`,
+    deckCount: (n: number) => `${n} kort tilbage`,
+    statGuesses: 'Gæt',
+    statLongest: 'Længste stak',
+    statMisses: 'Forkerte',
+  },
+
+  fuckTheDealer: {
+    question: 'Hvilket kort?',
+    secondQuestion: 'Sidste gæt',
+    dealerSays: 'Dealeren siger',
+    hint: { higher: 'Højere', lower: 'Lavere' } as Record<'higher' | 'lower', string>,
+    hintBody: (rank: string, hint: 'higher' | 'lower') =>
+      `Kortet er ${hint === 'higher' ? 'højere' : 'lavere'} end ${rank}.`,
+    firstCard: 'Dealeren har trukket et kort.',
+    was: (name: string, card: string) => `${name} fik ${card}`,
+    played: 'Lagte kort',
+    playedCount: (rank: string, n: number) => `${rank}: ${n} af 4 lagt`,
+    deckCount: (n: number) => `${n} kort tilbage`,
+    statCards: 'Kort',
+    statHits: 'Ramt',
+    statDistance: 'Største afstand',
+  },
+
+  horseRace: {
+    betTitle: (name: string) => `${genitive(name)} indsats`,
+    chooseHorse: 'Vælg hest',
+    amount: 'Indsats',
+    less: 'Mindre indsats',
+    more: 'Større indsats',
+    placeBet: (penalty: string) => `Sæt ${penalty}`,
+    race: 'Løbet',
+    draw: 'Vend kort',
+    drawLabel: 'Vend næste kort. Tryk, eller svip kortet opad.',
+    hostDraws: 'Værten vender kortene',
+    moved: (suit: string) => `${suit} rykker frem`,
+    back: (suit: string) => `Sidekort: ${suit} rykker tilbage`,
+    reshuffle: 'Bunken blandes igen',
+    start: 'Alle har sat. Vend første kort.',
+    winner: (suit: string) => `${suit} vinder!`,
+    bets: 'Indsatser',
+    bet: (name: string, suit: string, penalty: string) => `${name}: ${penalty} på ${suit}`,
+    lane: (suit: string, step: number, total: number) => `${suit}, felt ${step} af ${total}`,
+    sideCard: (n: number) => `Sidekort ${n}`,
+    results: 'Afregning',
+    statCards: 'Kort vendt',
+    statBack: 'Tilbage',
+    statPlayers: 'Spillere',
+    suitName: SUIT_NAME_CAP,
+  },
+
+  redBlack: {
+    colorQuestion: 'Rød eller sort?',
+    suitQuestion: 'Rigtig farve! Kulør?',
+    suitHint: (give: string, wrong: string) => `Ramt kulør: del ${give} ud. Forkert: tag ${wrong}.`,
+    red: 'Rød',
+    black: 'Sort',
+    stop: 'Stop her',
+    stopped: (name: string) => `${name} stoppede i tide`,
+    firstCard: 'Kortet ligger klar.',
+    deckCount: (n: number) => `${n} kort tilbage`,
+    statCards: 'Kort',
+    statSuits: 'Ramte kulører',
+    statWrong: 'Forkerte',
+  },
+
+  rules: {
+    button: 'Regler',
+    title: (game: string) => `Regler: ${game}`,
+    cardRules: 'Kortene',
+    /** Rule texts; `p` phrases the penalty, e.g. p(2) = "2 tår". */
+    text: RULES,
+  },
+
   card: {
     label: (card: Card) => `${rankLabel(card.rank)} ${SUIT_NAME[card.suit]}`,
     short: (rank: Rank) => RANK_SHORT[rank],
+    rank: rankLabel,
     back: 'Kortets bagside',
   },
 }
