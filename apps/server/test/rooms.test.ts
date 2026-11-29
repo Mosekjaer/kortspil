@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_BUSSEN_OPTIONS,
   DEFAULT_OPTIONS,
+  DEFAULT_PENALTY_OPTIONS,
   createSeededRng,
   type RingOfFireView,
 } from '@kortspil/core'
@@ -246,5 +247,49 @@ describe('room store', () => {
       'NOT_HOST',
     )
     store.action(room, host.id, { type: 'revealNext' }, undefined, rng)
+  })
+  it.each([
+    ['higherLower', { type: 'guess', guess: 'higher' }],
+    ['fuckTheDealer', { type: 'guess', rank: 7 }],
+    ['redBlack', { type: 'guessColor', color: 'red' }],
+    ['horseRace', { type: 'bet', suit: 'hearts', amount: 3 }],
+  ] as const)('plays %s in a room', (gameId, action) => {
+    const { store, room, host } = setup()
+    store.join({ roomCode: room.code, name: 'Sara', socketId: 's2' })
+    store.configure(room, host.id, gameId, DEFAULT_PENALTY_OPTIONS)
+    store.start(room, host.id, rng)
+    const before = store.viewFor(room, host.id)!.version
+    store.action(room, host.id, action, undefined, rng)
+    expect(store.viewFor(room, host.id)!.version).toBe(before + 1)
+    expect(store.viewFor(room, host.id)!.view).not.toHaveProperty('deck')
+  })
+
+  it('rejects out-of-range guesses and bets', () => {
+    const { store, room, host } = setup()
+    store.join({ roomCode: room.code, name: 'Sara', socketId: 's2' })
+    store.configure(room, host.id, 'fuckTheDealer', DEFAULT_PENALTY_OPTIONS)
+    store.start(room, host.id, rng)
+    expect(() => store.action(room, host.id, { type: 'guess', rank: 1 }, undefined, rng)).toThrow(
+      'INVALID_ACTION',
+    )
+    const race = setup()
+    race.store.join({ roomCode: race.room.code, name: 'Sara', socketId: 's2' })
+    race.store.configure(race.room, race.host.id, 'horseRace', DEFAULT_PENALTY_OPTIONS)
+    race.store.start(race.room, race.host.id, rng)
+    const bet = { type: 'bet', suit: 'hearts', amount: 6 }
+    expect(() => race.store.action(race.room, race.host.id, bet, undefined, rng)).toThrow(
+      'INVALID_ACTION',
+    )
+  })
+
+  it('lets only the host turn horse race cards', () => {
+    const { store, room, host } = setup()
+    const sara = store.join({ roomCode: room.code, name: 'Sara', socketId: 's2' }).player
+    store.configure(room, host.id, 'horseRace', DEFAULT_PENALTY_OPTIONS)
+    store.start(room, host.id, rng)
+    store.action(room, host.id, { type: 'bet', suit: 'hearts', amount: 1 }, undefined, rng)
+    store.action(room, sara.id, { type: 'bet', suit: 'clubs', amount: 2 }, undefined, rng)
+    expect(() => store.action(room, sara.id, { type: 'draw' }, undefined, rng)).toThrow('NOT_HOST')
+    store.action(room, host.id, { type: 'draw' }, undefined, rng)
   })
 })
