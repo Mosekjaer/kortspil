@@ -1,7 +1,8 @@
 import type { Rng } from '../cards/rng.js'
 
 export type PlayerId = string
-export type GameId = 'ringOfFire' | 'bussen'
+export type GameId =
+  'ringOfFire' | 'bussen' | 'higherLower' | 'fuckTheDealer' | 'horseRace' | 'redBlack'
 export type GameMode = 'single' | 'multi'
 
 export interface Player {

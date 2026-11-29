@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { RANKS, type Rank } from '../cards/card.js'
 import type { GameId } from '../engine/types.js'
+import { MAX_BET, MIN_BET } from '../games/horseRace/types.js'
 import { MAX_CUSTOM_RULE_LENGTH } from '../games/ringOfFire/defaultRules.js'
 
 export const MAX_NAME_LENGTH = 20
@@ -9,7 +10,14 @@ export const MAX_ROOM_PLAYERS = 12
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const ROOM_CODE_LENGTH = 4
 
-export const gameIdSchema = z.enum(['ringOfFire', 'bussen']) satisfies z.ZodType<GameId>
+export const gameIdSchema = z.enum([
+  'ringOfFire',
+  'bussen',
+  'higherLower',
+  'fuckTheDealer',
+  'horseRace',
+  'redBlack',
+]) satisfies z.ZodType<GameId>
 
 export const playerIdSchema = z.string().min(1).max(64)
 
@@ -82,6 +90,34 @@ export const bussenActionSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('busGuess'), guess: z.enum(['red', 'black', 'higher', 'lower']) }),
 ])
 
+/** Options of the games whose only setting is the penalty. */
+export const penaltyOptionsSchema = z.object({ penalty: penaltySettingSchema })
+
+export const higherLowerActionSchema = z.object({
+  type: z.literal('guess'),
+  guess: z.enum(['higher', 'lower']),
+})
+
+/** 2-14, aces high. */
+const rankSchema = z.number().int().min(RANKS[0]!).max(RANKS.at(-1)!)
+
+export const fuckTheDealerActionSchema = z.object({ type: z.literal('guess'), rank: rankSchema })
+
+export const horseRaceActionSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('bet'),
+    suit: suitSchema,
+    amount: z.number().int().min(MIN_BET).max(MAX_BET),
+  }),
+  z.object({ type: z.literal('draw') }),
+])
+
+export const redBlackActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('guessColor'), color: z.enum(['red', 'black']) }),
+  z.object({ type: z.literal('guessSuit'), suit: suitSchema }),
+  z.object({ type: z.literal('stop') }),
+])
+
 export interface GameSchemas {
   options: z.ZodType
   action: z.ZodType
@@ -97,6 +133,10 @@ export const GAME_SCHEMAS: Partial<Record<GameId, GameSchemas>> = {
     action: bussenActionSchema,
     hostOnly: ['revealNext', 'startBus'],
   },
+  higherLower: { options: penaltyOptionsSchema, action: higherLowerActionSchema },
+  fuckTheDealer: { options: penaltyOptionsSchema, action: fuckTheDealerActionSchema },
+  horseRace: { options: penaltyOptionsSchema, action: horseRaceActionSchema, hostOnly: ['draw'] },
+  redBlack: { options: penaltyOptionsSchema, action: redBlackActionSchema },
 }
 
 // Client -> server payloads
