@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { da } from '../i18n/da'
 
 export function BottomSheet({
@@ -13,7 +14,8 @@ export function BottomSheet({
   children: ReactNode
 }) {
   if (!open) return null
-  return (
+  // Portalled: an animated (transformed) ancestor would otherwise trap position: fixed.
+  return createPortal(
     <div
       className="fixed inset-0 z-[var(--z-sheet)] flex flex-col justify-end"
       role="dialog"
@@ -31,6 +33,7 @@ export function BottomSheet({
         <h2 className="display mb-4 text-4xl">{title}</h2>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
