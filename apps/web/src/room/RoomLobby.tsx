@@ -28,6 +28,7 @@ export function RoomLobby() {
   const ui = GAME_UIS[room.gameId]
   const options = (room.options ?? {}) as Record<string, unknown>
   const count = room.players.length
+  const ownerName = (id: PlayerId | null) => room.players.find((p) => p.id === id)?.name ?? '?'
   const countOk = count >= game.minPlayers && count <= game.maxPlayers
 
   const run = async (p: Promise<string | null>) => {
@@ -64,8 +65,12 @@ export function RoomLobby() {
         {p.id === me && <span className="text-muted"> ({da.room.you})</span>}
       </span>
       {p.id === room.hostId && <span className="label text-accent">{da.room.host}</span>}
-      {p.isGuest && <span className="label text-muted">{da.room.guest}</span>}
-      {isHost && p.id !== me && (
+      {p.isGuest && (
+        <span className="label truncate text-muted">
+          {p.ownerId === me ? da.room.onYourPhone : da.room.onPhone(ownerName(p.ownerId))}
+        </span>
+      )}
+      {(isHost || (p.isGuest && p.ownerId === me)) && p.id !== me && (
         <button
           type="button"
           aria-label={da.room.kick(p.name)}
@@ -133,11 +138,12 @@ export function RoomLobby() {
           </ul>
         )}
 
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => setGuestOpen(true)}>
+          {da.room.addGuest}
+        </Button>
+
         {isHost && (
           <>
-            <Button variant="ghost" className="mt-2 w-full" onClick={() => setGuestOpen(true)}>
-              {da.room.addGuest}
-            </Button>
             {ui.lobbyToggles.length > 0 && (
               <>
                 <h2 className="label mt-8 mb-2 text-muted">{da.lobby.options}</h2>
@@ -172,6 +178,7 @@ export function RoomLobby() {
             void addGuest()
           }}
         >
+          <p className="text-muted">{da.room.addGuestHint}</p>
           <TextField
             label={da.room.guestName}
             value={guestName}

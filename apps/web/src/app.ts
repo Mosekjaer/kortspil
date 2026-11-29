@@ -28,6 +28,8 @@ export interface Session {
   isHost: boolean
   /** Whether this device may act for a player (own seat, guests, offline seats for the host). */
   canActFor(playerId: PlayerId): boolean
+  /** Seats that play on this phone in a room (own seat and own guests); never on a shared single phone. */
+  onThisPhone(playerId: PlayerId): boolean
   /** Null when only the host may restart. */
   playAgain: (() => void) | null
   quit(): void
@@ -69,6 +71,7 @@ export const useApp = create<AppStore>((set, get) => ({
       me: null,
       isHost: true,
       canActFor: () => true,
+      onThisPhone: () => false,
       playAgain: () => {
         const def = GAMES[input.gameId]
         if (def) get().replaceRunner(createLocalRunner(def, input.players, input.options))

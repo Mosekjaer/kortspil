@@ -54,10 +54,10 @@ export function RingOfFireGame({ session }: { session: Session }) {
 
   const wasMyTurn = useRef(false)
   useEffect(() => {
-    const mine = session.me !== null && turnId === session.me
+    const mine = session.onThisPhone(turnId)
     if (mine && !wasMyTurn.current) feedback.yourTurn()
     wasMyTurn.current = mine
-  }, [session.me, turnId])
+  }, [session, turnId])
 
   const lastCardId = view.lastCard?.id
   const firstRender = useRef(true)

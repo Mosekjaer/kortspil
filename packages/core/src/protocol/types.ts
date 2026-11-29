@@ -24,6 +24,8 @@ export interface RoomPlayerInfo {
   id: PlayerId
   name: string
   isGuest: boolean
+  /** The player whose phone a guest plays on. */
+  ownerId: PlayerId | null
   online: boolean
 }
 

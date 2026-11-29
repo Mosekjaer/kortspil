@@ -13,7 +13,10 @@ export function RoomGame() {
   const runner = useMemo(() => createRemoteRunner(), [])
 
   const isHost = room.hostId === me
-  const offline = new Set(room.players.filter((p) => p.isGuest || !p.online).map((p) => p.id))
+  const offline = new Set(room.players.filter((p) => !p.online).map((p) => p.id))
+  const mine = new Set(
+    room.players.filter((p) => p.id === me || (p.isGuest && p.ownerId === me)).map((p) => p.id),
+  )
   const players: Player[] = room.players.map((p) => ({
     id: p.id,
     name: p.name,
@@ -29,7 +32,8 @@ export function RoomGame() {
     round: 0,
     me,
     isHost,
-    canActFor: (id: PlayerId) => id === me || (isHost && offline.has(id)),
+    canActFor: (id: PlayerId) => mine.has(id) || (isHost && offline.has(id)),
+    onThisPhone: (id: PlayerId) => mine.has(id),
     playAgain: isHost ? () => void useRoom.getState().call('game:start', {}) : null,
     quit: () => void useRoom.getState().leave(),
   }

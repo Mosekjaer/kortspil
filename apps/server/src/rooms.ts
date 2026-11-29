@@ -30,6 +30,8 @@ export interface RoomPlayer {
   /** 128-bit secret for room:rejoin. Guests have none. */
   token: string | null
   isGuest: boolean
+  /** The player whose phone a guest plays on; null for players with their own phone. */
+  ownerId: PlayerId | null
   socketId: string | null
 }
 
@@ -69,7 +71,7 @@ function parseOptions(gameId: GameId, options: unknown): unknown {
 }
 
 const isOnline = (p: RoomPlayer) => p.socketId !== null
-/** Guests ride on the host's phone; they never count as connected people. */
+/** Guests ride on another player's phone; they never count as connected people. */
 const isConnectedPerson = (p: RoomPlayer) => !p.isGuest && isOnline(p)
 
 export function createRoomStore(opts: { now?: () => number; publicUrl?: string | undefined } = {}) {
@@ -140,9 +142,17 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
     return room && p ? { room, player: p } : null
   }
 
+  /** A guest is reachable while the phone it rides on is. */
+  function seatOnline(room: Room, p: RoomPlayer): boolean {
+    if (!p.isGuest) return isOnline(p)
+    const owner = p.ownerId ? room.players.find((x) => x.id === p.ownerId) : undefined
+    return owner ? isOnline(owner) : false
+  }
+
+  /** Removes a player and, from the lobby, the guests on their phone. */
   function removePlayer(room: Room, p: RoomPlayer) {
     unbind(room, p)
-    room.players = room.players.filter((x) => x.id !== p.id)
+    room.players = room.players.filter((x) => x.id !== p.id && x.ownerId !== p.id)
   }
 
   return {
@@ -170,6 +180,7 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
         name: input.hostName,
         token: newToken(),
         isGuest: false,
+        ownerId: null,
         socketId: null,
       }
       const room: Room = {
@@ -199,6 +210,7 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
         name: input.name,
         token: newToken(),
         isGuest: false,
+        ownerId: null,
         socketId: null,
       }
       room.players.push(p)
@@ -214,8 +226,10 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
       return { room, player: p }
     },
 
+    /** Any player may seat guests who play on their phone. */
     addGuest(room: Room, actorId: PlayerId, name: string) {
-      requireHost(room, actorId)
+      const owner = player(room, actorId)
+      if (owner.isGuest) throw new RoomError('BAD_REQUEST')
       if (room.phase === 'playing') throw new RoomError('GAME_IN_PROGRESS')
       assertSeat(room)
       assertNameFree(room, name)
@@ -224,17 +238,21 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
         name,
         token: null,
         isGuest: true,
+        ownerId: owner.id,
         socketId: null,
       }
       room.players.push(guest)
       return guest
     },
 
-    /** In the lobby the player is removed; mid-game the seat stays, offline. */
+    /**
+     * The host may remove anyone, a player only their own guests. In the lobby
+     * the player is removed; mid-game the seat stays, offline.
+     */
     kick(room: Room, actorId: PlayerId, targetId: PlayerId): RoomPlayer {
-      requireHost(room, actorId)
       if (targetId === actorId) throw new RoomError('BAD_REQUEST')
       const target = player(room, targetId)
+      if (target.ownerId !== actorId) requireHost(room, actorId)
       if (room.phase === 'playing') {
         unbind(room, target)
         target.token = null
@@ -276,8 +294,9 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
     },
 
     /**
-     * Applies a game action. `actingAs` lets the host play for guests and
-     * offline players; nobody else may act for anyone.
+     * Applies a game action. `actingAs` lets a player play for the guests on
+     * their phone, and the host for any seat nobody can reach (offline player,
+     * or a guest whose phone is offline).
      */
     action(
       room: Room,
@@ -290,9 +309,11 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
       const actor = player(room, actorId)
       let effective = actor
       if (actingAs && actingAs !== actorId) {
-        requireHost(room, actorId)
         const target = player(room, actingAs)
-        if (!target.isGuest && isOnline(target)) throw new RoomError('NOT_YOUR_TURN')
+        if (target.ownerId !== actorId) {
+          requireHost(room, actorId)
+          if (seatOnline(room, target)) throw new RoomError('NOT_YOUR_TURN')
+        }
         effective = target
       }
       const schemas = GAME_SCHEMAS[room.gameId]!
@@ -366,7 +387,8 @@ export function createRoomStore(opts: { now?: () => number; publicUrl?: string |
           id: p.id,
           name: p.name,
           isGuest: p.isGuest,
-          online: p.isGuest ? isOnline(player(room, room.hostId)) : isOnline(p),
+          ownerId: p.ownerId,
+          online: seatOnline(room, p),
         })),
       }
     },

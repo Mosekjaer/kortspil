@@ -182,4 +182,34 @@ describe('socket protocol', () => {
     })
     expect((await view).view.lastDrawerId).toBe(guest.playerId)
   })
+  it('a non-host phone seats a guest and plays its turn', async () => {
+    const host = client()
+    const sara = client()
+    const created = await call(host, 'room:create', {
+      gameId: 'ringOfFire',
+      hostName: 'Mads',
+      options: DEFAULT_OPTIONS,
+    })
+    if (!created.ok) throw new Error(created.error)
+    const joined = await call(sara, 'room:join', { roomCode: created.roomCode, name: 'Sara' })
+    if (!joined.ok) throw new Error(joined.error)
+    const guest = await call(sara, 'room:addGuest', { name: 'Ole' })
+    if (!guest.ok) throw new Error(guest.error)
+    await call(host, 'room:reorder', {
+      playerIds: [guest.playerId, joined.playerId, created.playerId],
+    })
+    await call(host, 'game:start', {})
+    expect(
+      await call(host, 'game:action', { action: { type: 'draw' }, actingAs: guest.playerId }),
+    ).toEqual({ ok: false, error: 'NOT_YOUR_TURN' })
+    const view = next<GameViewMessage<RingOfFireView>>(
+      host,
+      'game:view',
+      (m) => m.view.lastDrawerId !== null,
+    )
+    expect(
+      await call(sara, 'game:action', { action: { type: 'draw' }, actingAs: guest.playerId }),
+    ).toEqual({ ok: true })
+    expect((await view).view.lastDrawerId).toBe(guest.playerId)
+  })
 })

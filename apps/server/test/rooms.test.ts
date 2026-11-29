@@ -88,7 +88,6 @@ describe('room store', () => {
   it('only the host manages the room', () => {
     const { store, room, host } = setup()
     const sara = store.join({ roomCode: room.code, name: 'Sara', socketId: 's2' }).player
-    expect(() => store.addGuest(room, sara.id, 'Gæst')).toThrow('NOT_HOST')
     expect(() => store.start(room, sara.id, rng)).toThrow('NOT_HOST')
     expect(() => store.reorder(room, sara.id, [sara.id, host.id])).toThrow('NOT_HOST')
     store.reorder(room, host.id, [sara.id, host.id])
@@ -117,6 +116,50 @@ describe('room store', () => {
     // ...until she drops off.
     store.disconnect('s2')
     store.action(room, host.id, { type: 'draw' }, sara.id, rng)
+  })
+
+  it('lets any player seat guests on their own phone and play their turns', () => {
+    const { store, room, host } = setup()
+    const sara = store.join({ roomCode: room.code, name: 'Sara', socketId: 's2' }).player
+    const ole = store.addGuest(room, sara.id, 'Ole')
+    expect(ole.ownerId).toBe(sara.id)
+    expect(() => store.addGuest(room, ole.id, 'Kim')).toThrow('BAD_REQUEST')
+    store.reorder(room, host.id, [ole.id, sara.id, host.id])
+    store.start(room, host.id, rng)
+
+    // Sara's phone is online, so only Sara plays Ole's turn.
+    expect(() => store.action(room, host.id, { type: 'draw' }, ole.id, rng)).toThrow(
+      'NOT_YOUR_TURN',
+    )
+    store.action(room, sara.id, { type: 'draw' }, ole.id, rng)
+    const view = store.viewFor(room, host.id)!.view as RingOfFireView
+    expect(view.lastDrawerId).toBe(ole.id)
+  })
+
+  it('lets the host take over guests whose phone went offline', () => {
+    const { store, room, host } = setup()
+    const sara = store.join({ roomCode: room.code, name: 'Sara', socketId: 's2' }).player
+    const ole = store.addGuest(room, sara.id, 'Ole')
+    store.reorder(room, host.id, [ole.id, sara.id, host.id])
+    store.start(room, host.id, rng)
+    store.disconnect('s2')
+    const ole2 = store.publicState(room, 'http://x').players.find((p) => p.id === ole.id)!
+    expect(ole2).toMatchObject({ online: false, ownerId: sara.id, isGuest: true })
+    store.action(room, host.id, { type: 'draw' }, ole.id, rng)
+  })
+
+  it('lets an owner remove their own guests, and removes guests with their owner', () => {
+    const { store, room, host } = setup()
+    const sara = store.join({ roomCode: room.code, name: 'Sara', socketId: 's2' }).player
+    const ole = store.addGuest(room, sara.id, 'Ole')
+    const kim = store.addGuest(room, host.id, 'Kim')
+    expect(() => store.kick(room, sara.id, kim.id)).toThrow('NOT_HOST')
+    store.kick(room, sara.id, ole.id)
+    expect(room.players.map((p) => p.name)).toEqual(['Mads', 'Sara', 'Kim'])
+
+    store.addGuest(room, sara.id, 'Ole')
+    store.leave(room, sara.id)
+    expect(room.players.map((p) => p.name)).toEqual(['Mads', 'Kim'])
   })
 
   it('rejects malformed actions', () => {

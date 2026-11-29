@@ -90,10 +90,10 @@ export function BussenGame({ session }: { session: Session }) {
   const turnId = view.turnPlayerId
   const wasMine = useRef(false)
   useEffect(() => {
-    const mine = session.me !== null && turnId === session.me
+    const mine = turnId !== null && session.onThisPhone(turnId)
     if (mine && !wasMine.current) feedback.yourTurn()
     wasMine.current = mine
-  }, [session.me, turnId])
+  }, [session, turnId])
 
   if (view.phase === 'finished') {
     return (
